@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Draw a Digit</title>
+    <style>
+        body {
+            background: #0f0f1a;
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        h1 {
+            margin-bottom: 20px;
+            color: #ffcc00;
+            text-shadow: 2px 2px 5px #000;
+        }
+
+        #canvas-container {
+            position: relative;
+        }
+
+        canvas {
+            border: 3px solid #ffcc00;
+            border-radius: 15px;
+            background-color: black;
+            touch-action: none;
+            box-shadow: 0 0 20px #ffcc00;
+        }
+
+        #controls {
+            margin-top: 15px;
+        }
+
+        button {
+            background-color: #ffcc00;
+            border: none;
+            border-radius: 12px;
+            padding: 12px 25px;
+            margin: 0 12px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+            box-shadow: 0 0 10px #ffcc00;
+        }
+
+        button:hover {
+            background-color: #e6b800;
+            transform: scale(1.1);
+        }
+
+        #result {
+            margin-top: 25px;
+            font-size: 32px;
+            color: #00ff99;
+            text-shadow: 2px 2px 5px #000;
+        }
+    </style>
+</head>
+<body>
+    <h1>Draw a Digit (0-9)</h1>
+    <div id="canvas-container">
+        <canvas id="canvas" width="300" height="300"></canvas>
+    </div>
+    <div id="controls">
+        <button onclick="clearCanvas()">Clear</button>
+        <button onclick="predict()">Predict</button>
+    </div>
+    <h2 id="result"></h2>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        // Initialize canvas
+        function resetCanvas() {
+            ctx.fillStyle = "black";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        resetCanvas();
+
+        let drawing = false;
+        let firstStroke = true; // Track first stroke to auto-clear
+
+        function getMousePos(e) {
+            const rect = canvas.getBoundingClientRect();
+            return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+        }
+
+        function startDrawing(e) {
+            drawing = true;
+            if (firstStroke) {
+                resetCanvas();  // auto clear on first stroke
+                firstStroke = false;
+                document.getElementById('result').innerText = "";
+            }
+        }
+
+        function stopDrawing() {
+            drawing = false;
+            ctx.beginPath();
+        }
+
+        function draw(e) {
+            if (!drawing) return;
+            e.preventDefault();
+            const pos = e.touches
+                ? {
+                    x: e.touches[0].clientX - canvas.getBoundingClientRect().left,
+                    y: e.touches[0].clientY - canvas.getBoundingClientRect().top
+                }
+                : getMousePos(e);
+
+            ctx.lineWidth = 22;
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = 'white';
+            ctx.lineTo(pos.x, pos.y);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(pos.x, pos.y);
+        }
+
+        // Event listeners
+        canvas.addEventListener('mousedown', startDrawing);
+        canvas.addEventListener('mouseup', stopDrawing);
+        canvas.addEventListener('mousemove', draw);
+        canvas.addEventListener('touchstart', startDrawing);
+        canvas.addEventListener('touchend', stopDrawing);
+        canvas.addEventListener('touchmove', draw);
+
+        function clearCanvas() {
+            resetCanvas();
+            document.getElementById('result').innerText = "";
+            firstStroke = true;
+        }
+
+        function predict() {
+            const dataURL = canvas.toDataURL('image/png');
+            fetch('/predict', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ image: dataURL })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    document.getElementById('result').innerText = "Error: " + data.error;
+                } else {
+                    // ✅ Fixed the bug: use template literal for correct output
+                    document.getElementById('result').innerText = `Predicted Digit: ${data.digit}`;
+                    firstStroke = true;  // reset for next drawing
+                }
+            });
+        }
+    </script>
+</body>
+</html>
